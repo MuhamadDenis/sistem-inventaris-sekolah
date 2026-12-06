@@ -1,5 +1,6 @@
 const Loan = require('../model/loanModel');
 const Item = require('../model/itemModel');
+const Category = require('../model/categoryModel'); // Pastikan model category diimport jika diperlukan untuk populate
 const ActivityLog = require('../model/activityLogModel');
 const catchAsync = require('../util/catchAsync');
 const AppError = require('../util/AppError');
@@ -8,7 +9,7 @@ const AppError = require('../util/AppError');
 exports.createLoan = catchAsync(async (req, res, next) => {
   const { item_id, quantity } = req.body;
 
-  const item = await Item.findById(item_id);
+  const item = await Item.findById(item_id).populate('category');
   if (!item || item.archived) {
     return next(new AppError('Barang tidak ditemukan', 404));
   }
@@ -17,11 +18,16 @@ exports.createLoan = catchAsync(async (req, res, next) => {
     return next(new AppError('Stok barang tidak mencukupi', 400));
   }
 
+  // Buat peminjaman dengan mengisi item_snapshot
   const newLoan = await Loan.create({
     item: item_id,
     user: req.user._id,
     quantity,
     status: 'pending',
+    item_snapshot: {
+      name: item.name,
+      category_name: item.category ? item.category.name : 'Tanpa Kategori'
+    },
     created_by: req.user._id,
     updated_by: req.user._id
   });
@@ -30,7 +36,10 @@ exports.createLoan = catchAsync(async (req, res, next) => {
     user: req.user._id,
     action: 'CREATE_LOAN',
     description: `User mengajukan peminjaman barang: ${item.name} (${quantity} unit)`,
-    ip_address: req.ip
+    ip_address: req.ip,
+    created_by: req.user._id,
+    updated_by: req.user._id,
+    archived: false
   });
 
   res.status(201).json({ success: true, data: newLoan });
@@ -66,19 +75,33 @@ exports.getLoanById = catchAsync(async (req, res, next) => {
   res.status(200).json({ success: true, data: loan });
 });
 
-// 6. Memverifikasi / menolak peminjaman (Admin)
+// 6. Memverifikasi / menolak peminjaman (Admin dengan Validasi Transisi Status)
 exports.updateLoanStatus = catchAsync(async (req, res, next) => {
-  const { status } = req.body; // approved / rejected / borrowed
+  const { status } = req.body; // approved / rejected / borrowed / returned / overdue
   const loan = await Loan.findById(req.params.id);
 
   if (!loan) {
     return next(new AppError('Peminjaman tidak ditemukan', 404));
   }
 
-  // Jika disetujui, kurangi stok barang
+  // Peta aturan transisi status yang diizinkan
+  const allowedTransitions = {
+    pending: ['approved', 'rejected'],
+    approved: ['borrowed'],
+    borrowed: ['returned', 'overdue'],
+    overdue: ['returned'],
+    returned: [],
+    rejected: []
+  };
+
+  if (!allowedTransitions[loan.status]?.includes(status)) {
+    return next(new AppError(`Status tidak boleh berubah dari ${loan.status} ke ${status}`, 400));
+  }
+
+  // Jika disetujui (approved), kurangi stok barang
   if (status === 'approved' && loan.status === 'pending') {
     const item = await Item.findById(loan.item);
-    if (item.stock < loan.quantity) {
+    if (!item || item.stock < loan.quantity) {
       return next(new AppError('Stok barang tidak cukup untuk menyetujui peminjaman ini', 400));
     }
     item.stock -= loan.quantity;
@@ -94,7 +117,10 @@ exports.updateLoanStatus = catchAsync(async (req, res, next) => {
     user: req.user._id,
     action: 'UPDATE_LOAN_STATUS',
     description: `Admin mengubah status peminjaman ID ${loan._id} menjadi ${status}`,
-    ip_address: req.ip
+    ip_address: req.ip,
+    created_by: req.user._id,
+    updated_by: req.user._id,
+    archived: false
   });
 
   res.status(200).json({ success: true, data: loan });
@@ -108,7 +134,7 @@ exports.returnLoan = catchAsync(async (req, res, next) => {
     return next(new AppError('Data peminjaman tidak ditemukan', 404));
   }
 
-  if (loan.status !== 'approved' && loan.status !== 'borrowed') {
+  if (loan.status !== 'approved' && loan.status !== 'borrowed' && loan.status !== 'overdue') {
     return next(new AppError('Peminjaman ini belum disetujui atau sudah dikembalikan', 400));
   }
 
@@ -128,7 +154,10 @@ exports.returnLoan = catchAsync(async (req, res, next) => {
     user: req.user._id,
     action: 'RETURN_LOAN',
     description: `Pengembalian barang untuk peminjaman ID ${loan._id}`,
-    ip_address: req.ip
+    ip_address: req.ip,
+    created_by: req.user._id,
+    updated_by: req.user._id,
+    archived: false
   });
 
   res.status(200).json({

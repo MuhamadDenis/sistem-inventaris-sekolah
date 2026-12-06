@@ -10,13 +10,15 @@ const signToken = id => {
   });
 };
 
-// Register User Baru
+// Register User Baru (Aman dari Privilege Escalation)
 exports.register = catchAsync(async (req, res, next) => {
+  const { name, email, password } = req.body;
+
   const newUser = await User.create({
-    name: req.body.name,
-    email: req.body.email,
-    password: req.body.password,
-    role: req.body.role || 'user'
+    name,
+    email,
+    password,
+    role: 'user' // <-- Di-hardcode selalu 'user', tidak lagi menerima dari req.body.role
   });
 
   const token = signToken(newUser._id);
@@ -26,7 +28,10 @@ exports.register = catchAsync(async (req, res, next) => {
     user: newUser._id,
     action: 'REGISTER',
     description: `User ${newUser.email} berhasil mendaftarkan akun baru.`,
-    ip_address: req.ip
+    ip_address: req.ip,
+    created_by: newUser._id,
+    updated_by: newUser._id,
+    archived: false
   });
 
   res.status(201).json({
@@ -67,7 +72,10 @@ exports.login = catchAsync(async (req, res, next) => {
     user: user._id,
     action: 'LOGIN',
     description: `User ${user.email} berhasil masuk ke sistem.`,
-    ip_address: req.ip
+    ip_address: req.ip,
+    created_by: user._id,
+    updated_by: user._id,
+    archived: false
   });
 
   res.status(200).json({

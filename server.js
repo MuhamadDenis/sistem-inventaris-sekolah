@@ -3,13 +3,13 @@ const express = require('express');
 const connectDB = require('./config/db');
 
 // Import rute secara berurutan dari Auth hingga External Callback
-const authRouter = require('./route/authRoute');
-const categoryRouter = require('./route/categoryRoute');
-const itemRouter = require('./route/itemRoute');
-const loanRouter = require('./route/loanRoute');
-const returnRouter = require('./route/returnRoute');
-const activityLogRouter = require('./route/activityLogRoute');
-const externalRouter = require('./route/externalRoute');
+const authRoute = require('./route/authRoute');
+const categoryRoute = require('./route/categoryRoute');
+const itemRoute = require('./route/itemRoute');
+const loanRoute = require('./route/loanRoute');
+const returnRoute = require('./route/returnRoute');
+const activityLogRoute = require('./route/activityLogRoute');
+const externalRoute = require('./route/externalRoute');
 
 const { requestLogger, notFoundHandler, globalErrorHandler } = require('./middleware/basicMiddleware');
 const swaggerDocs = require('./swagger');
@@ -23,14 +23,23 @@ if (process.env.NODE_ENV !== 'test') {
   connectDB();
 }
 
+// Route Root untuk mencegah 404 di URL utama
+app.get('/', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'API Sistem Inventaris Sekolah berjalan dengan baik.',
+    documentation: '/api-docs'
+  });
+});
+
 // Pendaftaran rute secara berurutan sesuai spesifikasi
-app.use('/api/auth', authRouter);
-app.use('/api/categories', categoryRouter);
-app.use('/api/items', itemRouter);
-app.use('/api/loans', loanRouter);
-app.use('/api/returns', returnRouter);
-app.use('/api/activity-logs', activityLogRouter);
-app.use('/api/external', externalRouter);
+app.use('/api/auth', authRoute);
+app.use('/api/categories', categoryRoute);
+app.use('/api/items', itemRoute);
+app.use('/api/loans', loanRoute);
+app.use('/api/returns', returnRoute);
+app.use('/api/activity-logs', activityLogRoute);
+app.use('/api/external', externalRoute);
 
 // Dokumentasi Swagger UI
 swaggerDocs(app);

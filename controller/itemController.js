@@ -17,17 +17,23 @@ exports.getAllItems = catchAsync(async (req, res, next) => {
     query = query.find({ name: { $regex: req.query.search, $options: 'i' } });
   }
 
-  // 3. Sorting
+  // 3. Sorting dengan Validasi Kolom (Cegah sort kolom sensitif seperti password)
+  const allowedSortFields = ['name', 'stock', 'created_at', 'price', 'condition'];
   if (req.query.sort) {
-    const sortBy = req.query.sort.split(',').join(' ');
-    query = query.sort(sortBy);
+    const sortFields = req.query.sort.split(',');
+    const isValid = sortFields.every(field => allowedSortFields.includes(field.replace('-', '')));
+    
+    if (!isValid) {
+      return next(new AppError(`Kolom sorting tidak diizinkan. Pilih antara: ${allowedSortFields.join(', ')}`, 400));
+    }
+    query = query.sort(sortFields.join(' '));
   } else {
     query = query.sort('-created_at'); // Default sorting: terbaru
   }
 
-  // 4. Pagination
-  const page = parseInt(req.query.page, 10) || 1;
-  const limit = parseInt(req.query.limit, 10) || 10;
+  // 4. Pagination dengan Validasi Batas Minimal & Maksimal
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10)); // Maksimal 100 per halaman
   const skip = (page - 1) * limit;
 
   query = query.skip(skip).limit(limit).populate('category', 'name');
@@ -64,9 +70,8 @@ exports.getItemById = catchAsync(async (req, res, next) => {
 
 // Create (Khusus Admin + Activity Log)
 exports.createItem = catchAsync(async (req, res, next) => {
-  console.log('DATA REQ.BODY DARI SWAGGER:', req.body);
+  // Console.log debug dari swagger sudah dihapus
 
-  // Validasi manual tambahan untuk memastikan field condition valid jika dikirim
   if (req.body.condition && !['baik', 'rusak ringan', 'rusak berat'].includes(req.body.condition)) {
     return next(new AppError("Kondisi barang harus bernilai: 'baik', 'rusak ringan', atau 'rusak berat'", 400));
   }
@@ -81,7 +86,10 @@ exports.createItem = catchAsync(async (req, res, next) => {
     user: req.user._id,
     action: 'CREATE_ITEM',
     description: `Admin menambahkan barang baru: ${newItem.name}`,
-    ip_address: req.ip
+    ip_address: req.ip,
+    created_by: req.user._id,
+    updated_by: req.user._id,
+    archived: false
   });
 
   res.status(201).json({ success: true, data: newItem });
@@ -109,7 +117,10 @@ exports.updateItem = catchAsync(async (req, res, next) => {
     user: req.user._id,
     action: 'UPDATE_ITEM',
     description: `Admin memperbarui data barang: ${updatedItem.name}`,
-    ip_address: req.ip
+    ip_address: req.ip,
+    created_by: req.user._id,
+    updated_by: req.user._id,
+    archived: false
   });
 
   res.status(200).json({ success: true, data: updatedItem });
@@ -117,7 +128,7 @@ exports.updateItem = catchAsync(async (req, res, next) => {
 
 // Delete / Soft Delete (Khusus Admin + Activity Log)
 exports.deleteItem = catchAsync(async (req, res, next) => {
-  const item = await Item.findByIdAndUpdate(req.params.id, { archived: true }, { new: true });
+  const item = await Item.findByIdAndUpdate(req.params.id, { archived: true, updated_by: req.user._id }, { new: true });
 
   if (!item) {
     return next(new AppError('Barang tidak ditemukan', 404));
@@ -127,7 +138,10 @@ exports.deleteItem = catchAsync(async (req, res, next) => {
     user: req.user._id,
     action: 'DELETE_ITEM',
     description: `Admin menghapus (arsip) barang: ${item.name}`,
-    ip_address: req.ip
+    ip_address: req.ip,
+    created_by: req.user._id,
+    updated_by: req.user._id,
+    archived: false
   });
 
   res.status(200).json({ success: true, data: null });

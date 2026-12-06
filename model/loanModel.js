@@ -9,7 +9,11 @@ const loanSchema = new mongoose.Schema({
     category_name: String
   },
   quantity: { type: Number, required: true, min: 1 },
-  status: { type: String, enum: ['pending', 'approved', 'rejected', 'returned'], default: 'pending' },
+  status: { 
+    type: String, 
+    enum: ['pending', 'approved', 'borrowed', 'returned', 'rejected', 'overdue'], 
+    default: 'pending' 
+  },
   archived: { type: Boolean, default: false },
   created_by: { type: mongoose.Schema.ObjectId, ref: 'User' },
   updated_by: { type: mongoose.Schema.ObjectId, ref: 'User' },

@@ -15,8 +15,13 @@ exports.protect = catchAsync(async (req, res, next) => {
     return next(new AppError('Tidak terotorisasi, tidak ada token yang dikirim.', 401));
   }
 
-  // 2. Verifikasi token
-  const decoded = jwt.verify(token, process.env.JWT_SECRET);
+  // 2. Verifikasi token dengan try/catch untuk mencegah error 500 jika token rusak
+  let decoded;
+  try {
+    decoded = jwt.verify(token, process.env.JWT_SECRET);
+  } catch (err) {
+    return next(new AppError('Token tidak valid atau sudah kedaluwarsa. Silakan login kembali.', 401));
+  }
 
   // 3. Cek apakah user masih ada di database
   const currentUser = await User.findById(decoded.id);
