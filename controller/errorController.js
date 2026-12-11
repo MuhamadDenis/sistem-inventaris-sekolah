@@ -9,7 +9,8 @@ const handleValidationErrorDB = err => {
 
 // Penanganan error duplicate key MongoDB (misal: email kembar)
 const handleDuplicateFieldsDB = err => {
-  const value = err.errmsg ? err.errmsg.match(/(["'])(\\?.)*?\1/)[0] : 'Data';
+  const match = err.errmsg ? err.errmsg.match(/(["'])(\\?.)*?\1/) : null;
+  const value = match ? match[0] : 'Data';
   const message = `Nilai duplikat: ${value}. Harap gunakan nilai lain!`;
   return new AppError(message, 400);
 };

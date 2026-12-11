@@ -25,6 +25,89 @@ const options = {
         description: 'Production Server (Vercel)',
       },
     ],
+    components: {
+      securitySchemes: {
+        bearerAuth: {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          description: 'Masukkan JWT token (format: Bearer <token>)',
+        },
+        apiKeyAuth: {
+          type: 'apiKey',
+          in: 'header',
+          name: 'x-api-key',
+          description: 'API Key untuk endpoint callback eksternal',
+        },
+      },
+      schemas: {
+        User: {
+          type: 'object',
+          properties: {
+            _id: { type: 'string', example: '65f1a2b3c4d5e6f7a8b9c0d1' },
+            name: { type: 'string', example: 'Budi Santoso' },
+            email: { type: 'string', example: 'budi@sekolah.sch.id' },
+            role: { type: 'string', enum: ['admin', 'user'], example: 'user' },
+            archived: { type: 'boolean', example: false },
+            created_by: { type: 'string', nullable: true, example: null },
+            updated_by: { type: 'string', nullable: true, example: null },
+            created_at: { type: 'string', format: 'date-time' },
+            updated_at: { type: 'string', format: 'date-time' },
+          },
+        },
+        Category: {
+          type: 'object',
+          properties: {
+            _id: { type: 'string', example: '65f1a2b3c4d5e6f7a8b9c0d2' },
+            name: { type: 'string', example: 'Elektronik' },
+            description: { type: 'string', example: 'Perangkat elektronik inventaris sekolah' },
+            archived: { type: 'boolean', example: false },
+          },
+        },
+        Item: {
+          type: 'object',
+          properties: {
+            _id: { type: 'string', example: '65f1a2b3c4d5e6f7a8b9c0d3' },
+            name: { type: 'string', example: 'Laptop ASUS' },
+            category: { type: 'string', example: '65f1a2b3c4d5e6f7a8b9c0d2' },
+            stock: { type: 'integer', example: 10 },
+            condition: { type: 'string', enum: ['baik', 'rusak ringan', 'rusak berat'], example: 'baik' },
+            archived: { type: 'boolean', example: false },
+          },
+        },
+        Loan: {
+          type: 'object',
+          properties: {
+            _id: { type: 'string', example: '65f1a2b3c4d5e6f7a8b9c0d4' },
+            item: { type: 'string', example: '65f1a2b3c4d5e6f7a8b9c0d3' },
+            user: { type: 'string', example: '65f1a2b3c4d5e6f7a8b9c0d1' },
+            quantity: { type: 'integer', example: 1 },
+            status: {
+              type: 'string',
+              enum: ['pending', 'approved', 'borrowed', 'returned', 'rejected', 'overdue'],
+              example: 'pending',
+            },
+            item_snapshot: {
+              type: 'object',
+              properties: {
+                name: { type: 'string', example: 'Laptop ASUS' },
+                category_name: { type: 'string', example: 'Elektronik' },
+              },
+            },
+          },
+        },
+        Return: {
+          type: 'object',
+          properties: {
+            _id: { type: 'string', example: '65f1a2b3c4d5e6f7a8b9c0d5' },
+            loan: { type: 'string', example: '65f1a2b3c4d5e6f7a8b9c0d4' },
+            user: { type: 'string', example: '65f1a2b3c4d5e6f7a8b9c0d1' },
+            condition: { type: 'string', enum: ['baik', 'rusak ringan', 'rusak berat'], example: 'baik' },
+            status: { type: 'string', example: 'pending' },
+          },
+        },
+      },
+    },
   },
   apis: ['./route/*.js', './controller/*.js'],
 };

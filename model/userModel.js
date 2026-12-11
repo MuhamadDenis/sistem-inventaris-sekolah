@@ -7,6 +7,8 @@ const userSchema = new mongoose.Schema({
   password: { type: String, required: [true, 'Password wajib diisi'], minlength: 6, select: false },
   role: { type: String, enum: ['admin', 'user'], default: 'user' },
   archived: { type: Boolean, default: false },
+  created_by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  updated_by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now }
 });

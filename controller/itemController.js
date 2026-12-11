@@ -22,7 +22,7 @@ exports.getAllItems = catchAsync(async (req, res, next) => {
   if (req.query.sort) {
     const sortFields = req.query.sort.split(',');
     const isValid = sortFields.every(field => allowedSortFields.includes(field.replace('-', '')));
-    
+
     if (!isValid) {
       return next(new AppError(`Kolom sorting tidak diizinkan. Pilih antara: ${allowedSortFields.join(', ')}`, 400));
     }
@@ -31,9 +31,25 @@ exports.getAllItems = catchAsync(async (req, res, next) => {
     query = query.sort('-created_at'); // Default sorting: terbaru
   }
 
-  // 4. Pagination dengan Validasi Batas Minimal & Maksimal
-  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-  const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 10)); // Maksimal 100 per halaman
+  // 4. Pagination dengan Validasi Ketat (Kembalikan 400 jika tidak valid)
+  let page = 1;
+  if (req.query.page !== undefined) {
+    const parsedPage = Number(req.query.page);
+    if (!Number.isInteger(parsedPage) || parsedPage < 1) {
+      return next(new AppError('Parameter page harus berupa bilangan bulat minimal 1', 400));
+    }
+    page = parsedPage;
+  }
+
+  let limit = 10;
+  if (req.query.limit !== undefined) {
+    const parsedLimit = Number(req.query.limit);
+    if (!Number.isInteger(parsedLimit) || parsedLimit < 1 || parsedLimit > 100) {
+      return next(new AppError('Parameter limit harus berupa bilangan bulat antara 1 sampai 100', 400));
+    }
+    limit = parsedLimit;
+  }
+
   const skip = (page - 1) * limit;
 
   query = query.skip(skip).limit(limit).populate('category', 'name');
@@ -70,8 +86,6 @@ exports.getItemById = catchAsync(async (req, res, next) => {
 
 // Create (Khusus Admin + Activity Log)
 exports.createItem = catchAsync(async (req, res, next) => {
-  // Console.log debug dari swagger sudah dihapus
-
   if (req.body.condition && !['baik', 'rusak ringan', 'rusak berat'].includes(req.body.condition)) {
     return next(new AppError("Kondisi barang harus bernilai: 'baik', 'rusak ringan', atau 'rusak berat'", 400));
   }

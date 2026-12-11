@@ -11,7 +11,8 @@ const returnRoute = require('./route/returnRoute');
 const activityLogRoute = require('./route/activityLogRoute');
 const externalRoute = require('./route/externalRoute');
 
-const { requestLogger, notFoundHandler, globalErrorHandler } = require('./middleware/basicMiddleware');
+const { requestLogger, notFoundHandler } = require('./middleware/basicMiddleware');
+const globalErrorHandler = require('./controller/errorController');
 const swaggerDocs = require('./swagger');
 
 const app = express();

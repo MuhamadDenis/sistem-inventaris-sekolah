@@ -4,37 +4,32 @@ Backend RESTful API untuk sistem manajemen inventaris sekolah (Peminjaman & Peng
 
 ---
 
+## 🌐 Deployment & Dokumentasi Production
+
+- **Production Base URL:** `https://sistem-inventaris-sekolah-orpin.vercel.app`
+- **Swagger UI:** `https://sistem-inventaris-sekolah-orpin.vercel.app/api-docs/`
+- **OpenAPI Spec (JSON):** `https://sistem-inventaris-sekolah-orpin.vercel.app/api-docs.json`
+
+---
+
+## 🔐 Akun Demo / Kredensial Pengujian
+
+Setelah menjalankan script seed (`npm run seed`), gunakan kredensial berikut untuk menguji endpoint khusus **Admin**, atau daftar akun **User** baru melalui `POST /api/auth/register`:
+
+- **Admin:**
+  - **Email:** `admin@sekolah.sch.id`
+  - **Password:** `Admin12345`
+- **User:**
+  - Registrasi mandiri melalui `POST /api/auth/register` (otomatis mendapat `role: "user"`).
+
+---
+
 ## 🚀 Fitur Utama
 - **Autentikasi & Otorisasi**: Sistem keamanan berbasis JWT (JSON Web Token) dengan peran (*roles*) ganda: **Admin** dan **User**.
 - **Manajemen Barang (Items)**: CRUD data barang lengkap dengan pengelolaan stok secara real-time.
-- **Sistem Peminjaman (Loans)**: 
+- **Sistem Peminjaman (Loans)**:
   - Pengajuan peminjaman barang oleh *User*.
   - Verifikasi (Setujui/Tolak) oleh *Admin* yang otomatis memotong stok barang.
   - Fitur pengembalian barang (*Return*) yang otomatis mengembalikan jumlah stok ke sistem.
 - **Activity Log**: Pencatatan riwayat aktivitas pengguna dan integrasi sistem eksternal.
-- **Dokumentasi API**: Terintegrasi penuh dengan Swagger UI.
-
----
-
-## 💻 Teknologi yang Digunakan
-- **Runtime**: Node.js
-- **Framework**: Express.js
-- **Database**: MongoDB & Mongoose (ODM)
-- **Autentikasi**: JSON Web Token (JWT) & bcryptjs
-- **Dokumentasi**: Swagger JSDoc / Swagger UI Express
-
----
-
-## 📂 Struktur Proyek
-```text
-project-root/
-│
-├── controller/        # Logika bisnis (item, loan, auth, activityLog)
-├── model/             # Skema database Mongoose
-├── routes/            # Pengaturan endpoint API
-├── middleware/        # Middleware autentikasi, otorisasi, & penanganan error
-├── util/              # Fungsi bantu (AppError, catchAsync, dll)
-├── .env               # Environment variables (lokal)
-├── .gitignore         # Daftar file yang diabaikan oleh Git
-├── server.js # Titik masuk aplikasi (Entry point)
-└── README.md          # Dokumentasi proyek
+- **Dokumentasi API**: Terintegrasi penuh dengan Swagger
