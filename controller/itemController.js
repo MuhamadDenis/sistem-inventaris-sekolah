@@ -8,7 +8,7 @@ exports.getAllItems = catchAsync(async (req, res, next) => {
   // 1. Filtering dasar
   const queryObj = { ...req.query, archived: false };
   const excludedFields = ['page', 'sort', 'limit', 'fields', 'search'];
-  excludedFields.forEach(el => delete queryObj[el]);
+  excludedFields.forEach((el) => delete queryObj[el]);
 
   let query = Item.find(queryObj);
 
@@ -18,17 +18,19 @@ exports.getAllItems = catchAsync(async (req, res, next) => {
   }
 
   // 3. Sorting dengan Validasi Kolom (Cegah sort kolom sensitif seperti password)
-  const allowedSortFields = ['name', 'stock', 'created_at', 'price', 'condition'];
+  const allowedSortFields = ['name', 'stock', 'created_at', 'condition'];
   if (req.query.sort) {
     const sortFields = req.query.sort.split(',');
-    const isValid = sortFields.every(field => allowedSortFields.includes(field.replace('-', '')));
+    const isValid = sortFields.every((field) => allowedSortFields.includes(field.replace('-', '')));
 
     if (!isValid) {
-      return next(new AppError(`Kolom sorting tidak diizinkan. Pilih antara: ${allowedSortFields.join(', ')}`, 400));
+      return next(
+        new AppError(`Kolom sorting tidak diizinkan. Pilih antara: ${allowedSortFields.join(', ')}`, 400)
+      );
     }
     query = query.sort(sortFields.join(' '));
   } else {
-    query = query.sort('-created_at'); // Default sorting: terbaru
+    query = query.sort('-created_at');
   }
 
   // 4. Pagination dengan Validasi Ketat (Kembalikan 400 jika tidak valid)
@@ -64,9 +66,9 @@ exports.getAllItems = catchAsync(async (req, res, next) => {
       page,
       limit,
       total: totalItems,
-      totalPages: Math.ceil(totalItems / limit)
+      totalPages: Math.ceil(totalItems / limit),
     },
-    data: items
+    data: items,
   });
 });
 
@@ -80,20 +82,22 @@ exports.getItemById = catchAsync(async (req, res, next) => {
 
   res.status(200).json({
     success: true,
-    data: item
+    data: item,
   });
 });
 
 // Create (Khusus Admin + Activity Log)
 exports.createItem = catchAsync(async (req, res, next) => {
   if (req.body.condition && !['baik', 'rusak ringan', 'rusak berat'].includes(req.body.condition)) {
-    return next(new AppError("Kondisi barang harus bernilai: 'baik', 'rusak ringan', atau 'rusak berat'", 400));
+    return next(
+      new AppError("Kondisi barang harus bernilai: 'baik', 'rusak ringan', atau 'rusak berat'", 400)
+    );
   }
 
   const newItem = await Item.create({
     ...req.body,
     created_by: req.user._id,
-    updated_by: req.user._id
+    updated_by: req.user._id,
   });
 
   await ActivityLog.create({
@@ -103,7 +107,7 @@ exports.createItem = catchAsync(async (req, res, next) => {
     ip_address: req.ip,
     created_by: req.user._id,
     updated_by: req.user._id,
-    archived: false
+    archived: false,
   });
 
   res.status(201).json({ success: true, data: newItem });
@@ -112,7 +116,9 @@ exports.createItem = catchAsync(async (req, res, next) => {
 // Update (Khusus Admin + Activity Log)
 exports.updateItem = catchAsync(async (req, res, next) => {
   if (req.body.condition && !['baik', 'rusak ringan', 'rusak berat'].includes(req.body.condition)) {
-    return next(new AppError("Kondisi barang harus bernilai: 'baik', 'rusak ringan', atau 'rusak berat'", 400));
+    return next(
+      new AppError("Kondisi barang harus bernilai: 'baik', 'rusak ringan', atau 'rusak berat'", 400)
+    );
   }
 
   req.body.updated_by = req.user._id;
@@ -120,7 +126,7 @@ exports.updateItem = catchAsync(async (req, res, next) => {
 
   const updatedItem = await Item.findByIdAndUpdate(req.params.id, req.body, {
     new: true,
-    runValidators: true
+    runValidators: true,
   });
 
   if (!updatedItem) {
@@ -134,7 +140,7 @@ exports.updateItem = catchAsync(async (req, res, next) => {
     ip_address: req.ip,
     created_by: req.user._id,
     updated_by: req.user._id,
-    archived: false
+    archived: false,
   });
 
   res.status(200).json({ success: true, data: updatedItem });
@@ -142,7 +148,11 @@ exports.updateItem = catchAsync(async (req, res, next) => {
 
 // Delete / Soft Delete (Khusus Admin + Activity Log)
 exports.deleteItem = catchAsync(async (req, res, next) => {
-  const item = await Item.findByIdAndUpdate(req.params.id, { archived: true, updated_by: req.user._id }, { new: true });
+  const item = await Item.findByIdAndUpdate(
+    req.params.id,
+    { archived: true, updated_by: req.user._id, updated_at: Date.now() },
+    { new: true }
+  );
 
   if (!item) {
     return next(new AppError('Barang tidak ditemukan', 404));
@@ -155,7 +165,7 @@ exports.deleteItem = catchAsync(async (req, res, next) => {
     ip_address: req.ip,
     created_by: req.user._id,
     updated_by: req.user._id,
-    archived: false
+    archived: false,
   });
 
   res.status(200).json({ success: true, data: null });

@@ -14,13 +14,18 @@ exports.createReturn = catchAsync(async (req, res, next) => {
     return next(new AppError('Data peminjaman tidak ditemukan', 404));
   }
 
-  // Pastikan loan milik user yang sedang login dan statusnya approved
+  // Pastikan loan milik user yang sedang login
   if (loan.user.toString() !== req.user._id.toString()) {
     return next(new AppError('Anda tidak memiliki hak atas peminjaman ini', 403));
   }
 
-  if (loan.status !== 'approved') {
-    return next(new AppError('Hanya peminjaman yang disetujui yang dapat dikembalikan', 400));
+  if (!['approved', 'borrowed', 'overdue'].includes(loan.status)) {
+    return next(
+      new AppError(
+        'Hanya peminjaman yang disetujui, sedang dipinjam, atau terlambat yang dapat dikembalikan',
+        400
+      )
+    );
   }
 
   // Cek apakah sudah pernah diajukan return sebelumnya
@@ -35,20 +40,23 @@ exports.createReturn = catchAsync(async (req, res, next) => {
     notes,
     status: 'pending',
     created_by: req.user._id,
-    updated_by: req.user._id
+    updated_by: req.user._id,
   });
 
   await ActivityLog.create({
     user: req.user._id,
     action: 'CREATE_RETURN',
     description: `User mengajukan pengembalian untuk peminjaman ID: ${loan._id}`,
-    ip_address: req.ip
+    ip_address: req.ip,
+    created_by: req.user._id,
+    updated_by: req.user._id,
+    archived: false,
   });
 
   res.status(201).json({
     success: true,
     message: 'Pengajuan pengembalian berhasil dikirim, menunggu verifikasi admin.',
-    data: newReturn
+    data: newReturn,
   });
 });
 
@@ -56,7 +64,7 @@ exports.createReturn = catchAsync(async (req, res, next) => {
 exports.getMyReturns = catchAsync(async (req, res, next) => {
   const returns = await Return.find({ user: req.user._id, archived: false }).populate({
     path: 'loan',
-    populate: { path: 'item', select: 'name' }
+    populate: { path: 'item', select: 'name' },
   });
   res.status(200).json({ success: true, results: returns.length, data: returns });
 });
@@ -82,18 +90,17 @@ exports.verifyReturn = catchAsync(async (req, res, next) => {
   const item = await Item.findById(loan.item);
 
   if (item) {
-    // Tambahkan kembali stok barang
     item.stock += loan.quantity;
+    item.updated_by = req.user._id;
+    item.updated_at = Date.now();
     await item.save();
   }
 
-  // Ubah status return menjadi approved
   returnRecord.status = 'approved';
   returnRecord.updated_by = req.user._id;
   returnRecord.updated_at = Date.now();
   await returnRecord.save();
 
-  // Ubah status loan menjadi returned
   loan.status = 'returned';
   loan.updated_by = req.user._id;
   loan.updated_at = Date.now();
@@ -103,12 +110,15 @@ exports.verifyReturn = catchAsync(async (req, res, next) => {
     user: req.user._id,
     action: 'VERIFY_RETURN',
     description: `Admin menyetujui pengembalian barang. Stok bertambah sejumlah ${loan.quantity}`,
-    ip_address: req.ip
+    ip_address: req.ip,
+    created_by: req.user._id,
+    updated_by: req.user._id,
+    archived: false,
   });
 
   res.status(200).json({
     success: true,
     message: 'Pengembalian berhasil diverifikasi dan stok telah dikembalikan.',
-    data: returnRecord
+    data: returnRecord,
   });
 });

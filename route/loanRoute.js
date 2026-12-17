@@ -1,8 +1,29 @@
 const express = require('express');
+const { body, validationResult } = require('express-validator');
 const loanController = require('../controller/loanController');
 const { protect, restrictTo } = require('../middleware/authMiddleware');
+const AppError = require('../util/AppError');
 
 const router = express.Router();
+
+const validateCreateLoan = [
+  body('item_id')
+    .notEmpty()
+    .withMessage('ID barang wajib diisi'),
+  body('quantity')
+    .notEmpty()
+    .withMessage('Jumlah barang yang dipinjam wajib diisi')
+    .isInt({ min: 1 })
+    .withMessage('Jumlah barang yang dipinjam minimal 1'),
+  (req, res, next) => {
+    const errors = validationResult(req);
+    if (!errors.isEmpty()) {
+      const message = errors.array().map((e) => e.msg).join('. ');
+      return next(new AppError(message, 400));
+    }
+    next();
+  },
+];
 
 /**
  * @swagger
@@ -100,7 +121,7 @@ router.route('/my/:id')
  */
 router.route('/')
   .get(protect, restrictTo('admin'), loanController.getAllLoans)
-  .post(protect, loanController.createLoan);
+  .post(protect, validateCreateLoan, loanController.createLoan);
 
 /**
  * @swagger

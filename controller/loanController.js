@@ -1,7 +1,9 @@
 const Loan = require('../model/loanModel');
-const Item = require('../model/itemModel');
-const Category = require('../model/categoryModel'); // Pastikan model category diimport jika diperlukan untuk populate
-const ActivityLog = require('../model/activityLogModel');
+const {
+  createLoanService,
+  updateLoanStatusService,
+  returnLoanService,
+} = require('../services/loanService');
 const catchAsync = require('../util/catchAsync');
 const AppError = require('../util/AppError');
 
@@ -9,37 +11,11 @@ const AppError = require('../util/AppError');
 exports.createLoan = catchAsync(async (req, res, next) => {
   const { item_id, quantity } = req.body;
 
-  const item = await Item.findById(item_id).populate('category');
-  if (!item || item.archived) {
-    return next(new AppError('Barang tidak ditemukan', 404));
-  }
-
-  if (item.stock < quantity) {
-    return next(new AppError('Stok barang tidak mencukupi', 400));
-  }
-
-  // Buat peminjaman dengan mengisi item_snapshot
-  const newLoan = await Loan.create({
-    item: item_id,
-    user: req.user._id,
+  const newLoan = await createLoanService({
+    itemId: item_id,
     quantity,
-    status: 'pending',
-    item_snapshot: {
-      name: item.name,
-      category_name: item.category ? item.category.name : 'Tanpa Kategori'
-    },
-    created_by: req.user._id,
-    updated_by: req.user._id
-  });
-
-  await ActivityLog.create({
-    user: req.user._id,
-    action: 'CREATE_LOAN',
-    description: `User mengajukan peminjaman barang: ${item.name} (${quantity} unit)`,
-    ip_address: req.ip,
-    created_by: req.user._id,
-    updated_by: req.user._id,
-    archived: false
+    userId: req.user._id,
+    ipAddress: req.ip,
   });
 
   res.status(201).json({ success: true, data: newLoan });
@@ -77,50 +53,13 @@ exports.getLoanById = catchAsync(async (req, res, next) => {
 
 // 6. Memverifikasi / menolak peminjaman (Admin dengan Validasi Transisi Status)
 exports.updateLoanStatus = catchAsync(async (req, res, next) => {
-  const { status } = req.body; // approved / rejected / borrowed / returned / overdue
-  const loan = await Loan.findById(req.params.id);
+  const { status } = req.body;
 
-  if (!loan) {
-    return next(new AppError('Peminjaman tidak ditemukan', 404));
-  }
-
-  // Peta aturan transisi status yang diizinkan
-  const allowedTransitions = {
-    pending: ['approved', 'rejected'],
-    approved: ['borrowed'],
-    borrowed: ['returned', 'overdue'],
-    overdue: ['returned'],
-    returned: [],
-    rejected: []
-  };
-
-  if (!allowedTransitions[loan.status]?.includes(status)) {
-    return next(new AppError(`Status tidak boleh berubah dari ${loan.status} ke ${status}`, 400));
-  }
-
-  // Jika disetujui (approved), kurangi stok barang
-  if (status === 'approved' && loan.status === 'pending') {
-    const item = await Item.findById(loan.item);
-    if (!item || item.stock < loan.quantity) {
-      return next(new AppError('Stok barang tidak cukup untuk menyetujui peminjaman ini', 400));
-    }
-    item.stock -= loan.quantity;
-    await item.save();
-  }
-
-  loan.status = status;
-  loan.updated_by = req.user._id;
-  loan.updated_at = Date.now();
-  await loan.save();
-
-  await ActivityLog.create({
-    user: req.user._id,
-    action: 'UPDATE_LOAN_STATUS',
-    description: `Admin mengubah status peminjaman ID ${loan._id} menjadi ${status}`,
-    ip_address: req.ip,
-    created_by: req.user._id,
-    updated_by: req.user._id,
-    archived: false
+  const loan = await updateLoanStatusService({
+    loanId: req.params.id,
+    nextStatus: status,
+    adminId: req.user._id,
+    ipAddress: req.ip,
   });
 
   res.status(200).json({ success: true, data: loan });
@@ -128,41 +67,15 @@ exports.updateLoanStatus = catchAsync(async (req, res, next) => {
 
 // 7. Mengajukan / Memproses Pengembalian Barang (User / Admin)
 exports.returnLoan = catchAsync(async (req, res, next) => {
-  const loan = await Loan.findById(req.params.id);
-
-  if (!loan) {
-    return next(new AppError('Data peminjaman tidak ditemukan', 404));
-  }
-
-  if (loan.status !== 'approved' && loan.status !== 'borrowed' && loan.status !== 'overdue') {
-    return next(new AppError('Peminjaman ini belum disetujui atau sudah dikembalikan', 400));
-  }
-
-  // Kembalikan stok barang ke database
-  const item = await Item.findById(loan.item);
-  if (item) {
-    item.stock += loan.quantity;
-    await item.save();
-  }
-
-  loan.status = 'returned';
-  loan.updated_by = req.user._id;
-  loan.updated_at = Date.now();
-  await loan.save();
-
-  await ActivityLog.create({
-    user: req.user._id,
-    action: 'RETURN_LOAN',
-    description: `Pengembalian barang untuk peminjaman ID ${loan._id}`,
-    ip_address: req.ip,
-    created_by: req.user._id,
-    updated_by: req.user._id,
-    archived: false
+  const loan = await returnLoanService({
+    loanId: req.params.id,
+    userId: req.user._id,
+    ipAddress: req.ip,
   });
 
   res.status(200).json({
     success: true,
     message: 'Barang berhasil dikembalikan dan stok diperbarui',
-    data: loan
+    data: loan,
   });
 });
